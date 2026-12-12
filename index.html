@@ -2426,6 +2426,28 @@ function doLogin(){
   if (CONSULTANTS[pin]) { localStorage.setItem("evrak_pin", pin); enter(pin); }
   else { $("pinErr").textContent = "Hatalı PIN. Tekrar deneyin."; $("pinInput").value=""; }
 }
+/* DOĞUŞ CEP (Umut, 12 Ara 2026: "danışman bir kere şifresi ile girsin, uygulama içinde tekrar gerek kalmasın")
+   dogusportal.com/cep bu sayfayı kendi içinde açar ve giriş PIN'ini postMessage ile yollar.
+   PIN sunucuda (girisDogrula) doğrulanır; sayfa o kişinin kayıtlı evrak PIN'iyle açılır. */
+window.addEventListener("message", async function(e){
+  try{
+    if (e.origin !== "https://dogusportal.com" || !e.data || !e.data.cepGiris) return;
+    const tamam = () => { if (e.source) e.source.postMessage({cepTamam:1}, e.origin); };
+    const pin = String(e.data.cepGiris.pin || "");
+    if (!pin || window.__cepGiris) return;
+    if (typeof me !== "undefined" && me && $("app").style.display === "block") { tamam(); return; }
+    if (CONSULTANTS[pin]) { localStorage.setItem("evrak_pin", pin); enter(pin); tamam(); return; }
+    window.__cepGiris = 1;
+    const r = await fetch(DRIVE_ENDPOINT + "?action=girisDogrula&uygulama=matbu&pin=" + encodeURIComponent(pin), {redirect:"follow"}).then(x => x.json()).catch(() => null);
+    window.__cepGiris = 0;
+    if (!r || !r.ok || !r.ad) return;
+    const p = String(r.ad).trim().split(/\s+/);
+    const k = Object.keys(CONSULTANTS).find(x => CONSULTANTS[x].name === r.ad) ||
+      Object.keys(CONSULTANTS).find(x => { const q = CONSULTANTS[x].name.split(/\s+/); return q[0] === p[0] && q[q.length-1] === p[p.length-1]; });
+    if (!k) return;
+    localStorage.setItem("evrak_pin", k); enter(k); tamam();
+  }catch(x){ console.warn("Sessiz hata:", x); }
+});
 // === GİRİŞ SAYACI: ortak loga "girdi" bilgisi yazar (fire-and-forget) ===
 function logLogin(danisman){
   try{
