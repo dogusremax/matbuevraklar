@@ -2438,14 +2438,20 @@ window.addEventListener("message", async function(e){
     if (typeof me !== "undefined" && me && $("app").style.display === "block") { tamam(); return; }
     if (CONSULTANTS[pin]) { localStorage.setItem("evrak_pin", pin); enter(pin); tamam(); return; }
     window.__cepGiris = 1;
+    const anahtar = ad => { const p = String(ad || "").trim().split(/\s+/); if (!p[0]) return null;
+      return Object.keys(CONSULTANTS).find(x => CONSULTANTS[x].name === ad) ||
+        Object.keys(CONSULTANTS).find(x => { const q = CONSULTANTS[x].name.split(/\s+/); return q[0] === p[0] && q[q.length-1] === p[p.length-1]; }) || null; };
+    /* HIZ (Umut 15.12 "geç açılıyor"): Cep girişi zaten sunucuda doğrulandı; kişi Cep'in gönderdiği addan hemen bulunur,
+       PIN arkada yine doğrulanır, tutmazsa çıkış yapılır. */
+    const hk = anahtar(e.data.cepGiris.ad);
+    if (hk) { localStorage.setItem("evrak_pin", hk); enter(hk); tamam(); }
     const r = await fetch(DRIVE_ENDPOINT + "?action=girisDogrula&uygulama=matbu&pin=" + encodeURIComponent(pin), {redirect:"follow"}).then(x => x.json()).catch(() => null);
     window.__cepGiris = 0;
-    if (!r || !r.ok || !r.ad) return;
-    const p = String(r.ad).trim().split(/\s+/);
-    const k = Object.keys(CONSULTANTS).find(x => CONSULTANTS[x].name === r.ad) ||
-      Object.keys(CONSULTANTS).find(x => { const q = CONSULTANTS[x].name.split(/\s+/); return q[0] === p[0] && q[q.length-1] === p[p.length-1]; });
-    if (!k) return;
-    localStorage.setItem("evrak_pin", k); enter(k); tamam();
+    if (!r) return;
+    if (!r.ok || !r.ad) { if (hk) logout(); return; }
+    const k = anahtar(r.ad);
+    if (!k) { if (hk) logout(); return; }
+    if (k !== hk) { localStorage.setItem("evrak_pin", k); enter(k); tamam(); }
   }catch(x){ console.warn("Sessiz hata:", x); }
 });
 // === GİRİŞ SAYACI: ortak loga "girdi" bilgisi yazar (fire-and-forget) ===
