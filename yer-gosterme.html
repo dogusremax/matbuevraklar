@@ -470,8 +470,47 @@ if(!(saved&&CONSULTANTS[saved])){const ep=localStorage.getItem("evrak_pin");if(e
 if(saved&&CONSULTANTS[saved]){me={pin:saved,...CONSULTANTS[saved]};render();}else{showLogin();}
 
 /* ─── MODAL ─── */
+/* Adres standardı (Umut 15.12): gösterilen ev ofis portföylerinden seçilir; listede yoksa Site/Etap, Blok, Kat, Daire ayrı yazılır.
+   Böylece "ÇEŞME SOK 14ETAP A BLOK DAİRE 93" gibi dağınık adres yerine "14. Etap A Blok D.93" gibi tek biçim oluşur. */
+let ygListe=null;
+async function ygListeAl(){
+  if(ygListe)return ygListe;
+  const pin=(me&&me.pin)||localStorage.getItem("evrak_pin")||"";
+  try{const j=await (await fetch(ENDPOINT+"?action=ygPortfoylar&pin="+encodeURIComponent(pin),{redirect:"follow"})).json();ygListe=j&&j.ok?j.liste:[];}catch(_){ygListe=[];}
+  return ygListe;
+}
+const ygEsc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ygNorm=s=>String(s||"").toLocaleLowerCase("tr").replace(/[^a-z0-9çğıöşü]/g,"");
+function ygAdresModal(i){
+  const cur=props[i].adres||"";
+  const bg=document.createElement("div");bg.className="modal-bg";bg.id="modalBg";
+  const inp=(id,ph,w)=>`<input id="${id}" placeholder="${ph}" style="flex:${w||1};min-width:0;padding:10px;border:1.5px solid #D5DCE8;border-radius:10px;font-size:15px" autocomplete="off">`;
+  bg.innerHTML=`<div class="modal" style="max-width:520px;width:94vw">
+    <h3>Gösterilen ev (${i+1})</h3>
+    <input id="ygAra" placeholder="Portföylerde ara: site, etap, blok…" style="width:100%;padding:11px;border:1.5px solid #1652D9;border-radius:10px;font-size:15px;box-sizing:border-box" autocomplete="off">
+    <div id="ygL" style="max-height:240px;overflow:auto;margin:8px 0;border:1px solid #EEF1F6;border-radius:10px"><div style="padding:12px;color:#8A94A6;font:600 13px sans-serif">Portföyler yükleniyor…</div></div>
+    <div style="font:800 13px sans-serif;color:#53607A;margin:12px 0 6px">Listede yoksa adresi parça parça yazın</div>
+    <div style="display:flex;gap:6px;margin-bottom:6px">${inp("ygSite","Site / mahalle (ör. Yeni Fikirtepe)",3)}${inp("ygEtap","Etap",1)}</div>
+    <div style="display:flex;gap:6px;margin-bottom:6px">${inp("ygBlok","Blok",1)}${inp("ygKat","Kat",1)}${inp("ygDaire","Daire",1)}</div>
+    <div style="display:flex;gap:6px;margin-bottom:6px">${inp("ygCadde","Cadde / sokak (isteğe bağlı)",1)}</div>
+    <div id="ygOn" style="font:700 14px sans-serif;color:#0E1B33;min-height:20px;margin:6px 0 10px">${ygEsc(cur)}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="mbtn" style="background:#ddd;color:#555" onclick="closeModal()">${t("modalCancel")}</button><button class="mbtn" id="ygKaydet" style="background:#1652D9;color:#fff">Kaydet</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.addEventListener("click",function(e){if(e.target===bg)closeModal();});
+  const birlestir=()=>{const v=id=>$(id).value.trim();const e=v("ygEtap").replace(/\D/g,""),b=v("ygBlok").toLocaleUpperCase("tr"),k=v("ygKat"),d=v("ygDaire").replace(/\D/g,"");
+    return [v("ygSite"),e?e+". Etap":"",b?b.replace(/\s*BLOK$/i,"")+" Blok":"",k?"Kat "+k:"",d?"D."+d:"",v("ygCadde")].filter(Boolean).join(" ");};
+  ["ygSite","ygEtap","ygBlok","ygKat","ygDaire","ygCadde"].forEach(id=>$(id).addEventListener("input",()=>{$("ygOn").textContent=birlestir()||cur;}));
+  const sec=(p)=>{props[i].adres=toUpper(p.a);if(!props[i].fiyat&&p.b){props[i].fiyat=p.b;props[i].fiyatY=sayiyiYaziyaCevir(p.b)+"TÜRKLIRASI";}closeModal();render();};
+  $("ygKaydet").onclick=()=>{const a=birlestir();if(!a&&!cur){alert(t("addrRequired"));return;}if(a)props[i].adres=toUpper(a);closeModal();render();};
+  const ciz=()=>{const L=ygListe||[],q=ygNorm($("ygAra").value),F=(q?L.filter(p=>ygNorm(p.a+" "+p.d).includes(q)):L).slice(0,40);
+    $("ygL").innerHTML=F.length?F.map((p,n)=>`<button type="button" data-yg="${L.indexOf(p)}" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #EEF1F6;background:#fff;padding:10px 12px;cursor:pointer"><b style="font:700 14px sans-serif;color:#0E1B33">${ygEsc(p.a)}</b><br><small style="font:600 12px sans-serif;color:#53607A">${ygEsc(p.t)}${p.b?" · "+fmtTL(p.b):""} · ${ygEsc(p.d)}</small></button>`).join(""):`<div style="padding:12px;color:#8A94A6;font:600 13px sans-serif">${L.length?"Eşleşen portföy yok, aşağıya yazın.":"Portföy listesi alınamadı, adresi aşağıya yazın."}</div>`;
+    $("ygL").querySelectorAll("[data-yg]").forEach(b=>b.onclick=()=>sec(L[+b.dataset.yg]));};
+  $("ygAra").addEventListener("input",ciz);$("ygAra").focus();
+  ygListeAl().then(()=>{if($("ygL"))ciz();});
+}
 function openField(label,key,opts){
   opts=opts||{};
+  if(key==="adres"&&opts.prop!==undefined)return ygAdresModal(opts.prop);
   const cur=opts.prop!==undefined?props[opts.prop][key]:V[key];
   const isArea=opts.area;
   const isMoney=opts.money;
