@@ -468,6 +468,27 @@ function showLogin(){
 let saved=localStorage.getItem("yg_pin");
 if(!(saved&&CONSULTANTS[saved])){const ep=localStorage.getItem("evrak_pin");if(ep&&CONSULTANTS[ep]){saved=ep;localStorage.setItem("yg_pin",ep);}}
 if(saved&&CONSULTANTS[saved]){me={pin:saved,...CONSULTANTS[saved]};render();}else{showLogin();}
+/* DOĞUŞ CEP (Umut 15.12 "Yer Gösterme hızlı erişimde olsun"): Cep bu sayfayı kendi içinde açar, giriş bilgisini postMessage
+   ile yollar. Kişi Cep'in gönderdiği addan hemen bulunur, PIN arkada sunucuda (girisDogrula) yine doğrulanır; tutmazsa çıkış. */
+window.addEventListener("message",async function(e){
+  try{
+    if(e.origin!=="https://dogusportal.com"||!e.data)return;
+    if(e.data.cepTema&&!document.documentElement.classList.contains("cep-tema")){document.documentElement.classList.add("cep-tema");["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap","https://dogusportal.com/cep/tema.css?v=5"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l);});}
+    if(!e.data.cepGiris)return;
+    const tamam=()=>{if(e.source)e.source.postMessage({cepTamam:1},e.origin);};
+    const ad=String(e.data.cepGiris.ad||"").trim(),pin=String(e.data.cepGiris.pin||"");
+    const anahtar=a=>{const p=String(a||"").trim().split(/\s+/);if(!p[0])return null;return Object.keys(CONSULTANTS).find(x=>CONSULTANTS[x].name===a)||Object.keys(CONSULTANTS).find(x=>{const q=CONSULTANTS[x].name.split(/\s+/);return q[0]===p[0]&&q[q.length-1]===p[p.length-1];})||null;};
+    const k=anahtar(ad);
+    if(me&&k&&me.pin===k){tamam();return;}
+    if(window.__cepGiris)return;window.__cepGiris=1;
+    if(k){me={pin:k,...CONSULTANTS[k]};localStorage.setItem("yg_pin",k);render();}
+    tamam();
+    const r=await fetch(ENDPOINT+"?action=girisDogrula&uygulama=matbu&pin="+encodeURIComponent(pin),{redirect:"follow"}).then(x=>x.json()).catch(()=>null);
+    window.__cepGiris=0;
+    if(!r)return;
+    if(!r.ok||!r.ad||anahtar(r.ad)!==k){if(k){localStorage.removeItem("yg_pin");me=null;showLogin();}}
+  }catch(x){console.warn("Cep girişi:",x);}
+});
 
 /* ─── MODAL ─── */
 /* Adres standardı (Umut 15.12): gösterilen ev ofis portföylerinden seçilir; listede yoksa Site/Etap, Blok, Kat, Daire ayrı yazılır.
