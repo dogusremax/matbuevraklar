@@ -815,8 +815,11 @@ function bekleyenYaz(l){
 function bekleyenEkle(k){const l=bekleyenler().filter(x=>x.kid!==k.kid);l.push(k);bekleyenYaz(l);}
 function bekleyenSil(kid){bekleyenYaz(bekleyenler().filter(x=>x.kid!==kid));bekleyenGoster();}
 async function bekleyenYolla(govde){
-  const r=await fetch(ENDPOINT,{method:"POST",body:new URLSearchParams(govde),redirect:"follow"});
-  const tx=await r.text();
+  // 19.12.2026: takılan istek kutuyu kilitlemesin (2 dk sonra vazgeç, sonra yeniden dene)
+  const ac=new AbortController(),zt=setTimeout(()=>ac.abort(),120000);
+  let tx;
+  try{const r=await fetch(ENDPOINT,{method:"POST",body:new URLSearchParams(govde),redirect:"follow",signal:ac.signal});tx=await r.text();}
+  finally{clearTimeout(zt);}
   try{return JSON.parse(tx);}catch(_){throw new Error("Sunucu cevabı okunamadı");}
 }
 let bkCalisiyor=false;
@@ -832,7 +835,7 @@ async function bekleyenGonder(){
         if(d.ok){bekleyenSil(k.kid);giden++;}
         else if(d.red){bekleyenSil(k.kid);alert(k.ad+"\n\n"+d.error);}   // kimlik filtresi reddetti: tekrar denemenin anlamı yok
         else if(d.error){k.hata=String(d.error).slice(0,120);bekleyenEkle(k);}
-      }catch(_){break;}  // internet yok: sonra tekrar
+      }catch(e){if(e&&e.message==="Sunucu cevabı okunamadı")continue;break;}  // okunamayan cevap: sıradakine geç; internet yok: sonra tekrar
     }
   }finally{bkCalisiyor=false;bekleyenGoster();}
   if(giden)puanBildir(t("bekleyenGitti").replace("{n}",giden));
