@@ -4144,9 +4144,16 @@ async function techsignGonder(){
     siraTaraf[s.dataset.sira] = taraflar.length;
     taraflar.push({ ad, rol, eposta, tel });
   }
-  if (!confirm("Techsign imza linkini bu kişilere gönderecek:\n\n" + taraflar.map(t => "• " + t.ad + " (" + t.eposta + (t.tel ? ", SMS" : "") + ")").join("\n") +
-      (document.getElementById("tBroker") ? "\n• Broker: " + document.getElementById("tBroker").selectedOptions[0].text : "") + "\n\nGönderilsin mi?")) return;
-  b.disabled = true; msg.style.color = "#5B6470"; msg.textContent = "Belge hazırlanıyor…";
+  // Onay ekranın içinde (tarayıcı onay penceresi yok): ilk basış özeti gösterir, ikinci basış gönderir
+  if (!b.dataset.onay){
+    const br = document.getElementById("tBroker");
+    msg.className = "tsMsg b";
+    msg.innerHTML = "<b>İmza linki şu kişilere gidecek:</b><br>" + taraflar.map(t => tsEsc(t.ad) + " · " + tsEsc(t.eposta) + (t.tel ? " · SMS" : "")).join("<br>") +
+      (br ? "<br>" + tsEsc(br.selectedOptions[0].text) + " · Broker" : "") + "<br>Doğruysa tekrar basın.";
+    b.dataset.onay = "1"; b.textContent = "Evet, gönder";
+    return;
+  }
+  b.disabled = true; msg.className = "tsMsg b"; msg.textContent = "Belge hazırlanıyor…";
   try{
     const opts = { imzaAlanlari: [] };
     const images = await buildPageImages(opts);
@@ -4165,7 +4172,7 @@ async function techsignGonder(){
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || "Gönderilemedi");
     techsignSonuc(j);
-  }catch(e){ msg.style.color = "#C8102E"; msg.textContent = "Olmadı: " + e.message; b.disabled = false; }
+  }catch(e){ msg.className = "tsMsg"; msg.textContent = "Olmadı: " + e.message; b.disabled = false; delete b.dataset.onay; b.textContent = "Techsign'a gönder"; }
 }
 function tsStilYukle(){
   if (document.getElementById("tsStil")) return;
