@@ -4048,6 +4048,7 @@ async function imzayaGonder(btn){
   if (currentTpl && TS_SABLONLAR.includes(currentTpl.id)) return techsignAc();
   let m = document.getElementById("imzaModal");
   if (!m){ m = document.createElement("div"); m.id = "imzaModal"; document.body.appendChild(m); }
+  m.className = "";
   m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,20,40,.55);display:flex;align-items:flex-end;justify-content:center;";
   const ilkAd = (currentTpl && V[currentTpl.nameKey]) || "";
   m.innerHTML = `<div style="background:#fff;border-radius:18px 18px 0 0;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px">
@@ -4129,47 +4130,6 @@ async function tsRehberAl(){
   return tsRehberOnbellek || { rehber: [] };
 }
 function tsAdK(x){ return String(x||"").replace(/\s+/g," ").trim().toLocaleLowerCase("tr"); }
-async function techsignAc(){
-  const rh = await tsRehberAl();
-  const rehberBul = ad => (rh.rehber || []).find(r => tsAdK(r.ad) === tsAdK(ad));
-  let m = document.getElementById("imzaModal");
-  if (!m){ m = document.createElement("div"); m.id = "imzaModal"; document.body.appendChild(m); }
-  m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,20,40,.55);display:flex;align-items:flex-end;justify-content:center;";
-  const kutular = tsKutular().map(k => {
-    // Danışman kutusu: belgedeki danışman adı (yoksa giriş yapan) rehberden dolu gelir
-    if (!k.logo && /DANIŞMAN|CONSULTANT/i.test(k.baslik)){
-      const r = rehberBul(k.ad) || rehberBul(me && me.name);
-      if (r) Object.assign(k, { ad: r.ad, eposta: r.eposta, tel: r.tel, dolu: true });
-    }
-    return k;
-  });
-  const satir = k => k.logo
-    ? `<div style="border:1px solid #DDE3EC;border-radius:12px;padding:10px;margin-bottom:8px;background:#F7F9FC">
-         <div style="font-size:12px;color:#5B6470;letter-spacing:.03em">${tsEsc(k.baslik)}</div>
-         <label style="display:block;font-size:13px;color:#5B6470;margin-top:4px">Broker imzası
-           <select id="tBroker" style="display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px;background:#fff">
-             <option value="umut" selected>Umut Tokkuş</option><option value="makbule">Makbule Tokkuş</option>
-           </select></label>
-         <div style="font-size:13px;color:#5B6470;margin-top:4px">Link seçilen brokere kendiliğinden gider.</div></div>`
-    : `<div class="tsSatir" data-sira="${k.sira}" style="border:1px solid #DDE3EC;border-radius:12px;padding:10px;margin-bottom:8px${k.dolu ? ";background:#F7F9FC" : ""}">
-         <div style="font-size:12px;color:#5B6470;letter-spacing:.03em">${tsEsc(k.baslik)}${k.dolu ? " · bilgiler kayıttan geldi" : ""}</div>
-         <input class="tAd" placeholder="Ad Soyad" value="${tsEsc(k.ad)}" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px;margin:6px 0">
-         <input class="tEposta" type="email" inputmode="email" value="${tsEsc(k.eposta||"")}" placeholder="E-posta (imza linki buraya gelir)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px;margin-bottom:6px">
-         <input class="tTel" type="tel" inputmode="tel" value="${tsEsc(k.tel||"")}" placeholder="Cep telefonu (yazılırsa SMS ile şifre de gider)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px">
-       </div>`;
-  m.innerHTML = `<div style="background:#fff;border-radius:18px 18px 0 0;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px">
-    <div style="font-weight:700;font-size:18px;color:#12275C">✍️ Techsign ile İmzaya Gönder</div>
-    <div style="font-size:13px;color:#5B6470;margin:4px 0 12px">${tsEsc(currentTpl ? currentTpl.title : "")} · belgedeki her imza kutusu için imzalayacak kişiyi girin</div>
-    ${kutular.length ? kutular.map(satir).join("") : `<div style="color:#C8102E;font-size:14px">Belgede imza kutusu bulunamadı.</div>`}
-    <div id="tMsg" style="font-size:13px;min-height:18px;color:#C8102E;margin:4px 0 8px"></div>
-    <div style="display:flex;gap:8px">
-      <button onclick="document.getElementById('imzaModal').style.display='none'" style="flex:1;padding:13px;border:0;border-radius:10px;background:#EEF2F8;font-size:15px">Vazgeç</button>
-      <button id="tGonder" onclick="techsignGonder()" style="flex:2;padding:13px;border:0;border-radius:10px;background:#12275C;color:#fff;font-weight:600;font-size:15px">Techsign'a gönder</button>
-    </div>
-    <button onclick="techsignGonderdiklerim()" style="width:100%;margin-top:10px;padding:11px;border:1px solid #DDE3EC;background:#fff;border-radius:10px;font-size:14px;color:#12275C">📋 Gönderdiklerim ve durumları</button>
-  </div>`;
-  m.style.display = "flex";
-}
 async function techsignGonder(){
   const msg = document.getElementById("tMsg"), b = document.getElementById("tGonder");
   const satirlar = [...document.querySelectorAll("#imzaModal .tsSatir")];
@@ -4177,7 +4137,7 @@ async function techsignGonder(){
   for (const s of satirlar){
     const ad = s.querySelector(".tAd").value.trim(), eposta = s.querySelector(".tEposta").value.trim();
     const tel = s.querySelector(".tTel").value.replace(/\D/g, "").replace(/^90/, "0");
-    const rol = s.querySelector("div").textContent.trim();
+    const rol = s.dataset.rol || "";
     if (!ad){ msg.textContent = rol + " için ad soyad yazın."; return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(eposta)){ msg.textContent = ad + " için geçerli bir e-posta yazın."; return; }
     if (tel && !/^05\d{9}$/.test(tel)){ msg.textContent = ad + " için telefonu 05XX XXX XX XX biçiminde yazın."; return; }
@@ -4207,38 +4167,135 @@ async function techsignGonder(){
     techsignSonuc(j);
   }catch(e){ msg.style.color = "#C8102E"; msg.textContent = "Olmadı: " + e.message; b.disabled = false; }
 }
+function tsStilYukle(){
+  if (document.getElementById("tsStil")) return;
+  const l = document.createElement("link"); l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap"; document.head.appendChild(l);
+  const st = document.createElement("style"); st.id = "tsStil";
+  st.textContent = `
+#imzaModal.ts{position:fixed;inset:0;z-index:99999;background:rgba(10,22,50,.5);display:flex;align-items:flex-end;justify-content:center;font-family:Manrope,system-ui,sans-serif;color:#0E1B33}
+#imzaModal.ts *{box-sizing:border-box}
+.ts .tsKap{background:#EEF2F9;border-radius:26px 26px 0 0;width:100%;max-width:520px;max-height:94vh;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.ts .tsUst{background:linear-gradient(160deg,#1652D9 0%,#0A2A6B 100%);color:#fff;padding:20px 18px 26px;border-radius:26px 26px 0 0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.ts .tsUst h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.ts .tsUst p{margin:4px 0 0;font-size:13px;font-weight:600;color:#D3DDF5}
+.ts .tsUst img{width:84px;height:auto;flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
+.ts .tsGovde{padding:0 14px;margin-top:-12px;display:flex;flex-direction:column;gap:12px}
+.ts .tsKart{background:#fff;border-radius:22px;padding:16px;box-shadow:0 10px 30px rgba(14,27,51,.08);display:flex;flex-direction:column;gap:10px}
+.ts .tsEt{font-size:12px;font-weight:700;color:#53607A;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ts .tsPill{font-size:11px;font-weight:700;border-radius:8px;padding:4px 8px;background:#E6EDFD;color:#1652D9;white-space:nowrap}
+.ts .tsPill.y{background:#E3F5EC;color:#16794A}.ts .tsPill.t{background:#FDF1DE;color:#8A4B00}.ts .tsPill.k{background:#FDECEE;color:#A3121F}
+.ts label.tsAlan{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:#3A4356}
+.ts .tsAlan input,.ts .tsAlan select{font:500 16px Manrope,sans-serif;padding:11px 14px;border:1.5px solid #DCE3EF;border-radius:16px;background:#fff;color:#0E1B33;min-height:48px;width:100%}
+.ts .tsAlan input:focus,.ts .tsAlan select:focus{outline:3px solid #4F8BFF;outline-offset:1px}
+.ts .tsOzet{display:flex;align-items:center;gap:12px}
+.ts .tsAv{width:40px;height:40px;border-radius:20px;background:#E6EDFD;color:#1652D9;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none}
+.ts .tsOzet b{display:block;font-size:15px}.ts .tsOzet small{display:block;font-size:12.5px;color:#53607A;font-weight:600}
+.ts .tsLink{border:0;background:none;color:#1652D9;font:700 13px Manrope,sans-serif;cursor:pointer;min-height:40px;padding:0;align-self:flex-start}
+.ts .tsAna{min-height:52px;border:0;border-radius:18px;background:linear-gradient(160deg,#1652D9 0%,#0A2A6B 100%);color:#fff;font:800 15.5px Manrope,sans-serif;cursor:pointer;box-shadow:0 10px 24px rgba(22,82,217,.28);width:100%}
+.ts .tsAna:disabled{opacity:.55}
+.ts .tsIk{min-height:48px;border:0;border-radius:16px;background:#fff;color:#0E1B33;font:700 14.5px Manrope,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(14,27,51,.06);width:100%}
+.ts .tsSira{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.ts .tsMsg{margin:0;font-size:13px;font-weight:700;min-height:18px;color:#D7192F}.ts .tsMsg.b{color:#53607A}
+.ts .tsSatir2{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #EEF1F6}
+.ts .tsSatir2:first-of-type{border-top:0}
+.ts .tsSatir2 b{font-size:14px}.ts .tsSatir2 small{display:block;color:#53607A;font-size:12.5px;font-weight:600}
+.ts .tsWa{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:16px;background:#E7F7EE;color:#16794A;font:800 14px Manrope,sans-serif;text-decoration:none}
+.ts .tsGizli{display:none}`;
+  document.head.appendChild(st);
+}
+function tsModal(){
+  tsStilYukle();
+  let m = document.getElementById("imzaModal");
+  if (!m){ m = document.createElement("div"); m.id = "imzaModal"; document.body.appendChild(m); }
+  m.removeAttribute("style"); m.className = "ts"; m.style.display = "flex";
+  return m;
+}
+function tsKapat(){ const m = document.getElementById("imzaModal"); if (m) m.style.display = "none"; }
+function tsBas(ad){ return String(ad||"").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toLocaleUpperCase("tr"); }
+function tsUst(baslik, alt){
+  return `<div class="tsUst"><div><h2>${baslik}</h2><p>${alt}</p></div><img src="https://dogusportal.com/assets/dogus-logo-cep.webp" alt="Doğuş"></div>`;
+}
+async function techsignAc(){
+  const m = tsModal();
+  m.innerHTML = `<div class="tsKap">${tsUst("İmzaya gönder", "Hazırlanıyor…")}</div>`;
+  const rh = await tsRehberAl();
+  const rehberBul = ad => (rh.rehber || []).find(r => tsAdK(r.ad) === tsAdK(ad));
+  const kutular = tsKutular().map(k => {
+    // Danışman kutusu: belgedeki danışman adı (yoksa giriş yapan) rehberden dolu gelir
+    if (!k.logo && /DANIŞMAN|CONSULTANT/i.test(k.baslik)){
+      const r = rehberBul(k.ad) || rehberBul(me && me.name);
+      if (r) Object.assign(k, { ad: r.ad, eposta: r.eposta, tel: r.tel, dolu: true });
+    }
+    return k;
+  });
+  const alanlar = k => `
+      <label class="tsAlan">Ad soyad<input class="tAd" autocomplete="off" value="${tsEsc(k.ad)}" placeholder="Ad Soyad"></label>
+      <label class="tsAlan">E-posta<input class="tEposta" type="email" inputmode="email" autocomplete="off" value="${tsEsc(k.eposta||"")}" placeholder="İmza linki buraya gelir"></label>
+      <label class="tsAlan">Cep telefonu<input class="tTel" type="tel" inputmode="tel" autocomplete="off" value="${tsEsc(k.tel||"")}" placeholder="Yazılırsa SMS ile şifre de gider"></label>`;
+  const kart = k => {
+    const rol = String(k.baslik || "").trim();
+    if (k.logo) return `<div class="tsKart">
+        <div class="tsEt"><span>${tsEsc(rol)}</span><span class="tsPill">Broker</span></div>
+        <label class="tsAlan">İmzalayacak broker<select id="tBroker"><option value="umut" selected>Umut Tokkuş</option><option value="makbule">Makbule Tokkuş</option></select></label>
+        <p class="tsMsg b" style="margin:0">İmza linki seçilen brokere kendiliğinden gider.</p></div>`;
+    if (k.dolu) return `<div class="tsKart tsSatir" data-sira="${k.sira}" data-rol="${tsEsc(rol)}">
+        <div class="tsEt"><span>${tsEsc(rol)}</span><span class="tsPill y">Kayıttan geldi</span></div>
+        <div class="tsOzet"><span class="tsAv" aria-hidden="true">${tsEsc(tsBas(k.ad))}</span><div><b>${tsEsc(k.ad)}</b><small>${tsEsc(k.eposta)}${k.tel ? " · " + tsEsc(k.tel) : ""}</small></div></div>
+        <button type="button" class="tsLink" onclick="this.nextElementSibling.classList.remove('tsGizli');this.remove()">Bilgileri değiştir</button>
+        <div class="tsGizli" style="display:none;flex-direction:column;gap:10px">${alanlar(k)}</div></div>`;
+    return `<div class="tsKart tsSatir" data-sira="${k.sira}" data-rol="${tsEsc(rol)}">
+        <div class="tsEt"><span>${tsEsc(rol)}</span><span class="tsPill t">Doldurun</span></div>${alanlar(k)}</div>`;
+  };
+  m.innerHTML = `<div class="tsKap">
+    ${tsUst("İmzaya gönder", tsEsc(currentTpl ? currentTpl.title : "") + " · Techsign")}
+    <div class="tsGovde">
+      ${kutular.length ? kutular.map(kart).join("") : `<div class="tsKart"><p class="tsMsg">Belgede imza kutusu bulunamadı.</p></div>`}
+      <p id="tMsg" class="tsMsg"></p>
+      <div class="tsSira"><button type="button" class="tsIk" onclick="tsKapat()">Vazgeç</button><button type="button" id="tGonder" class="tsAna" onclick="techsignGonder()">Techsign'a gönder</button></div>
+      <button type="button" class="tsIk" onclick="techsignGonderdiklerim()">Gönderdiklerim ve durumları</button>
+    </div></div>`;
+  // gizli alan kutusu açılınca dikey dizilsin
+  m.querySelectorAll(".tsGizli").forEach(g => new MutationObserver(() => { if (!g.classList.contains("tsGizli")) g.style.display = "flex"; }).observe(g, { attributes: true, attributeFilter: ["class"] }));
+}
 function techsignSonuc(j){
-  const m = document.getElementById("imzaModal");
+  const m = tsModal();
   const belge = currentTpl ? currentTpl.title : "Belge";
   const satir = x => {
     const tel = (x.tel || "").replace(/^0/, "90");
     const metin = `Merhaba ${x.ad}, ${belge} Techsign üzerinden imzanıza gönderildi. E-postanıza gelen linkten ya da buradan imzalayabilirsiniz: ${x.link}`;
-    return `<div style="border:1px solid #DDE3EC;border-radius:12px;padding:10px;margin-bottom:8px">
-      <div style="font-weight:600">${tsEsc(x.ad)} <span style="color:#5B6470;font-weight:400">· ${tsEsc(x.rol)}${x.sms ? " · SMS gitti" : ""}</span></div>
-      ${x.link && !x.broker && tel ? `<a href="https://wa.me/${tel}?text=${encodeURIComponent(metin)}" target="_blank" rel="noopener" style="display:block;margin-top:8px;text-align:center;padding:11px;border-radius:10px;background:#25D366;color:#fff;text-decoration:none;font-weight:600">WhatsApp'tan da hatırlat</a>` : ""}
-    </div>`;
+    return `<div class="tsSatir2"><div><b>${tsEsc(x.ad)}</b><small>${tsEsc(x.rol)}${x.sms ? " · SMS gitti" : ""}</small></div><span class="tsPill t">İmza bekliyor</span></div>
+      ${x.link && !x.broker && tel ? `<a class="tsWa" href="https://wa.me/${tel}?text=${encodeURIComponent(metin)}" target="_blank" rel="noopener">WhatsApp'tan da hatırlat</a>` : ""}`;
   };
-  m.firstElementChild.innerHTML = `<div style="font-weight:700;font-size:18px;color:#0E7A3D">✅ Techsign'a gönderildi</div>
-    <div style="font-size:13px;color:#5B6470;margin:4px 0 12px">İmza linki herkesin e-postasına gitti. Herkes imzalayınca yetki Danışman Takip'e kendiliğinden yazılır.</div>
-    ${j.taraflar.map(satir).join("")}
-    <button onclick="document.getElementById('imzaModal').style.display='none'" style="width:100%;padding:13px;border:0;border-radius:10px;background:#EEF2F8;font-size:15px;margin-top:6px">Kapat</button>`;
+  m.innerHTML = `<div class="tsKap">
+    ${tsUst("Techsign'a gönderildi", "İmza linki herkesin e-postasına gitti")}
+    <div class="tsGovde">
+      <div class="tsKart">${j.taraflar.map(satir).join("")}</div>
+      <div class="tsKart"><p class="tsMsg b" style="margin:0">Herkes imzalayınca yetki Danışman Takip'e kendiliğinden yazılır, PDF arşive gider.</p></div>
+      <button type="button" class="tsAna" onclick="tsKapat()">Tamam</button>
+    </div></div>`;
 }
 async function techsignGonderdiklerim(){
-  const m = document.getElementById("imzaModal"), kutu = m.firstElementChild;
-  kutu.innerHTML = `<div style="font-weight:700;font-size:18px;color:#12275C">📋 Techsign gönderimlerim</div><div style="font-size:14px;color:#5B6470;margin:10px 0">Yükleniyor…</div>`;
+  const m = tsModal();
+  m.innerHTML = `<div class="tsKap">${tsUst("Gönderdiklerim", "Yükleniyor…")}</div>`;
   try{
     const p = new URLSearchParams(); p.append("action", "tsDurum"); p.append("pin", me.pin);
     const j = await (await fetch(DRIVE_ENDPOINT, { method: "POST", body: p, redirect: "follow" })).json();
     if (!j.ok) throw new Error(j.error || "Liste alınamadı");
-    const renk = d => d === "İmzalandı" ? "#0E7A3D" : (d === "Reddedildi" || d === "Süresi doldu") ? "#C8102E" : "#8A5A00";
-    kutu.innerHTML = `<div style="font-weight:700;font-size:18px;color:#12275C">📋 Techsign gönderimlerim</div>
-      ${j.uyari ? `<div style="font-size:13px;color:#8A5A00;margin-top:6px">${tsEsc(j.uyari)}</div>` : ""}
-      <div style="margin:12px 0">${j.liste.length ? j.liste.map(x => `<div style="border-top:1px solid #DDE3EC;padding:9px 0;font-size:14px">
-        <div style="display:flex;justify-content:space-between;gap:8px"><b>${tsEsc(x.belge)}</b><span style="color:${renk(x.durum)};white-space:nowrap">${tsEsc(x.durum)}</span></div>
-        <div style="color:#5B6470;font-size:13px">${tsEsc(x.tarih)} · ${tsEsc(x.taraflar.join(", "))}${me.admin ? " · " + tsEsc(x.danisman) : ""}</div></div>`).join("")
-        : `<div style="font-size:14px;color:#5B6470">Henüz gönderim yok.</div>`}</div>
-      <button onclick="document.getElementById('imzaModal').style.display='none'" style="width:100%;padding:13px;border:0;border-radius:10px;background:#EEF2F8;font-size:15px">Kapat</button>`;
-  }catch(e){ kutu.innerHTML += `<div style="color:#C8102E;font-size:14px">Olmadı: ${tsEsc(e.message)}</div>`; }
+    const sinif = d => d === "İmzalandı" ? "y" : (d === "Reddedildi" || d === "Süresi doldu") ? "k" : "t";
+    m.innerHTML = `<div class="tsKap">
+      ${tsUst("Gönderdiklerim", "Techsign imza durumları")}
+      <div class="tsGovde">
+        ${j.uyari ? `<div class="tsKart"><p class="tsMsg" style="margin:0;color:#8A4B00">${tsEsc(j.uyari)}</p></div>` : ""}
+        <div class="tsKart">${j.liste.length ? j.liste.map(x => `<div class="tsSatir2"><div><b>${tsEsc(x.belge)}</b>
+          <small>${tsEsc(x.tarih)} · ${tsEsc(x.taraflar.join(", "))}${me.admin ? " · " + tsEsc(x.danisman) : ""}</small></div>
+          <span class="tsPill ${sinif(x.durum)}">${tsEsc(x.durum)}</span></div>`).join("") : `<p class="tsMsg b" style="margin:0">Henüz gönderim yok.</p>`}</div>
+        <button type="button" class="tsAna" onclick="tsKapat()">Kapat</button>
+      </div></div>`;
+  }catch(e){
+    m.innerHTML = `<div class="tsKap">${tsUst("Gönderdiklerim", "")}<div class="tsGovde"><div class="tsKart"><p class="tsMsg">Olmadı: ${tsEsc(e.message)}</p></div>
+      <button type="button" class="tsAna" onclick="tsKapat()">Kapat</button></div></div>`;
+  }
 }
 </script>
 </body>
