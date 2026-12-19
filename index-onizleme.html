@@ -4118,21 +4118,44 @@ function tsKutular(){
     return { sira: i, baslik: (td.querySelector(".sh")||{}).textContent || "", ad: b ? b.textContent.trim() : "", logo: !!td.querySelector(".space img") };
   });
 }
-function techsignAc(){
+let tsRehberOnbellek = null;
+async function tsRehberAl(){
+  if (tsRehberOnbellek) return tsRehberOnbellek;
+  try{
+    const p = new URLSearchParams(); p.append("action", "tsRehber"); p.append("pin", me.pin);
+    const j = await (await fetch(DRIVE_ENDPOINT, { method: "POST", body: p, redirect: "follow" })).json();
+    if (j.ok) tsRehberOnbellek = j;
+  }catch(_){ console.warn('Sessiz hata:', _); }
+  return tsRehberOnbellek || { rehber: [] };
+}
+function tsAdK(x){ return String(x||"").replace(/\s+/g," ").trim().toLocaleLowerCase("tr"); }
+async function techsignAc(){
+  const rh = await tsRehberAl();
+  const rehberBul = ad => (rh.rehber || []).find(r => tsAdK(r.ad) === tsAdK(ad));
   let m = document.getElementById("imzaModal");
   if (!m){ m = document.createElement("div"); m.id = "imzaModal"; document.body.appendChild(m); }
   m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,20,40,.55);display:flex;align-items:flex-end;justify-content:center;";
-  const kutular = tsKutular();
+  const kutular = tsKutular().map(k => {
+    // Danışman kutusu: belgedeki danışman adı (yoksa giriş yapan) rehberden dolu gelir
+    if (!k.logo && /DANIŞMAN|CONSULTANT/i.test(k.baslik)){
+      const r = rehberBul(k.ad) || rehberBul(me && me.name);
+      if (r) Object.assign(k, { ad: r.ad, eposta: r.eposta, tel: r.tel, dolu: true });
+    }
+    return k;
+  });
   const satir = k => k.logo
     ? `<div style="border:1px solid #DDE3EC;border-radius:12px;padding:10px;margin-bottom:8px;background:#F7F9FC">
          <div style="font-size:12px;color:#5B6470;letter-spacing:.03em">${tsEsc(k.baslik)}</div>
-         <div style="font-weight:600;margin-top:2px">Broker imzası</div>
-         <div style="font-size:13px;color:#5B6470">Link brokere kendiliğinden gider.</div></div>`
-    : `<div class="tsSatir" data-sira="${k.sira}" style="border:1px solid #DDE3EC;border-radius:12px;padding:10px;margin-bottom:8px">
-         <div style="font-size:12px;color:#5B6470;letter-spacing:.03em">${tsEsc(k.baslik)}</div>
+         <label style="display:block;font-size:13px;color:#5B6470;margin-top:4px">Broker imzası
+           <select id="tBroker" style="display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px;background:#fff">
+             <option value="umut" selected>Umut Tokkuş</option><option value="makbule">Makbule Tokkuş</option>
+           </select></label>
+         <div style="font-size:13px;color:#5B6470;margin-top:4px">Link seçilen brokere kendiliğinden gider.</div></div>`
+    : `<div class="tsSatir" data-sira="${k.sira}" style="border:1px solid #DDE3EC;border-radius:12px;padding:10px;margin-bottom:8px${k.dolu ? ";background:#F7F9FC" : ""}">
+         <div style="font-size:12px;color:#5B6470;letter-spacing:.03em">${tsEsc(k.baslik)}${k.dolu ? " · bilgiler kayıttan geldi" : ""}</div>
          <input class="tAd" placeholder="Ad Soyad" value="${tsEsc(k.ad)}" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px;margin:6px 0">
-         <input class="tEposta" type="email" inputmode="email" placeholder="E-posta (imza linki buraya gelir)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px;margin-bottom:6px">
-         <input class="tTel" type="tel" inputmode="tel" placeholder="Cep telefonu (yazılırsa SMS ile şifre de gider)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px">
+         <input class="tEposta" type="email" inputmode="email" value="${tsEsc(k.eposta||"")}" placeholder="E-posta (imza linki buraya gelir)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px;margin-bottom:6px">
+         <input class="tTel" type="tel" inputmode="tel" value="${tsEsc(k.tel||"")}" placeholder="Cep telefonu (yazılırsa SMS ile şifre de gider)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9D2E3;border-radius:8px;font-size:15px">
        </div>`;
   m.innerHTML = `<div style="background:#fff;border-radius:18px 18px 0 0;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px">
     <div style="font-weight:700;font-size:18px;color:#12275C">✍️ Techsign ile İmzaya Gönder</div>
@@ -4162,7 +4185,7 @@ async function techsignGonder(){
     taraflar.push({ ad, rol, eposta, tel });
   }
   if (!confirm("Techsign imza linkini bu kişilere gönderecek:\n\n" + taraflar.map(t => "• " + t.ad + " (" + t.eposta + (t.tel ? ", SMS" : "") + ")").join("\n") +
-      (tsKutular().some(k => k.logo) ? "\n• Broker imzası" : "") + "\n\nGönderilsin mi?")) return;
+      (document.getElementById("tBroker") ? "\n• Broker: " + document.getElementById("tBroker").selectedOptions[0].text : "") + "\n\nGönderilsin mi?")) return;
   b.disabled = true; msg.style.color = "#5B6470"; msg.textContent = "Belge hazırlanıyor…";
   try{
     const opts = { imzaAlanlari: [] };
@@ -4177,7 +4200,7 @@ async function techsignGonder(){
     msg.textContent = "Techsign'a gönderiliyor…";
     const p = new URLSearchParams();
     p.append("action", "tsGonder"); p.append("pin", me.pin);
-    p.append("data", JSON.stringify({ belge: currentTpl ? currentTpl.title : "Belge", dosyaAdi: pdfFileName(), pdf: pdf64, alanlar, taraflar }));
+    p.append("data", JSON.stringify({ belge: currentTpl ? currentTpl.title : "Belge", dosyaAdi: pdfFileName(), pdf: pdf64, alanlar, taraflar, broker: (document.getElementById("tBroker")||{}).value || "umut" }));
     const r = await fetch(DRIVE_ENDPOINT, { method: "POST", body: p, redirect: "follow" });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || "Gönderilemedi");
