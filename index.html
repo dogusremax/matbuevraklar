@@ -564,7 +564,7 @@ table.ftbl td.tall{height:9mm}
   <div class="logincard">
     <img id="loginlogo" alt="RE/MAX Doğuş">
     <h1>Matbu Evraklar</h1>
-    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v146</span></p>
+    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v147</span></p>
     <input class="pin" id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
     <div class="err" id="pinErr"></div>
     <button class="btn btn-p" style="width:100%;margin-top:6px" onclick="doLogin()">Giriş</button>
@@ -575,7 +575,7 @@ table.ftbl td.tall{height:9mm}
 <div id="app" style="display:none">
   <div class="appbar">
     <img id="barlogo" alt="">
-    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v146</div></div>
+    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v147</div></div>
     <div class="right">
       <span class="chip" id="whoami"></span>
       <button class="btn btn-w langbtn" id="langBtn" onclick="toggleLang()" title="Dil / Language"></button>
@@ -954,8 +954,8 @@ function fmtPhoneTR(rakam){
   let d = String(rakam||"").replace(/\D/g,"").slice(0,11);
   if (d && d[0] !== "0") d = ("0"+d).slice(0,11);
   let out = d.slice(0,1);
-  if (d.length>1) out += " ("+d.slice(1,4);
-  if (d.length>=4) out += ")";
+  if (d.length>1) out += " ( "+d.slice(1,4);   // 0 ( 530 ) 445 44 61 (Umut 22.12)
+  if (d.length>=4) out += " )";
   if (d.length>4) out += " "+d.slice(4,7);
   if (d.length>7) out += " "+d.slice(7,9);
   if (d.length>9) out += " "+d.slice(9,11);
@@ -1060,6 +1060,30 @@ function kiraOto(V, degisen){
   return degisti;
 }
 
+/* Kutuda fiyat 1.250.000 TL görünür (Umut 22.12); V ve belge eskisi gibi birimsiz 1.250.000 tutar, birimi belge kendi yazar */
+const paraBirim = k => k === "depozito" && V.depozitoBirim === "USD" ? "USD" : "TL";
+const paraGoster = (k, v) => v ? v + " " + paraBirim(k) : "";
+const paraKutuYaz = k => { const e = document.getElementById("in_"+k); if (e) e.value = paraGoster(k, V[k] || ""); };
+/* Yazarken biçimle: imleç yazılan rakamın yanında kalır; parantez, boşluk ya da TL silinince yanındaki rakam silinir (yoksa takılır) */
+function bicimYaz(el, fmt, e){
+  const say = x => String(x||"").replace(/\D/g,"");
+  let v = el.value;
+  if (/^\s*\+/.test(v)) { const y = fmt(v); if (y !== v) el.value = y; el.dataset.son = say(y); return; }
+  let h = say(v), sol = say(v.slice(0, el.selectionStart == null ? v.length : el.selectionStart)).length;
+  const sonda = sol === h.length;
+  if (e && e.inputType === "deleteContentBackward" && h && h === el.dataset.son && sol) { v = h = h.slice(0, sol-1) + h.slice(sol); sol--; }
+  const y = fmt(v), yh = say(y); el.dataset.son = yh;
+  if (y === el.value) return;
+  el.value = y;
+  if (sonda) sol = yh.length; else if (h[0] !== "0" && yh[0] === "0") sol++;
+  let k = 0; for (let n = 0; k < y.length && n < sol; k++) if (/\d/.test(y[k])) n++;
+  if (sonda && !/[A-Z]$/.test(y)) k = y.length;
+  try { el.setSelectionRange(k, k); } catch(x){ console.warn('Sessiz hata:', x); }
+}
+document.addEventListener("focusin", e => { if (e.target.tagName === "INPUT") e.target.dataset.son = e.target.value.replace(/\D/g,""); });
+/* "Telefon ve Mail" tek kutusu: içindeki telefon da aynı biçime girer */
+const telMetin = s => String(s||"").replace(/(^|[^\d@.\w])((?:\+?90|0)?[\s(]*5\d{2}[\s)]*\d{3}[\s-]*\d{2}[\s-]*\d{2})(?![\d@\w])/g, (m, a, t) => a + (a && !/\s$/.test(a) ? " " : "") + fmtPhoneTR(t.replace(/\D/g,"").replace(/^90(?=\d{10}$)/, "")));
+
 function applyFmt(fmt, val){
   if (fmt==="num2")  return String(val).replace(/[^0-9]/g,"").slice(0,2);
   if (fmt==="date")  return fmtDate(val);
@@ -1129,7 +1153,7 @@ const TEMPLATES = [
       {k:"msIsim", l:"İsim Soyisim / Ticari Ünvan", lEn:"Full Name / Company Title", req:1},
       {k:"msVergi", l:"Vergi No / TC No", lEn:"Tax No / National ID"},
       {k:"msAdres", l:"Adres", lEn:"Address", type:"textarea"},
-      {k:"msTel", l:"Telefon Numarası", lEn:"Phone Number", fmt:"phone", ph:"0 (5xx) xxx xx xx"},
+      {k:"msTel", l:"Telefon Numarası", lEn:"Phone Number", fmt:"phone", ph:"0 ( 5xx ) xxx xx xx"},
     ]},
     {t:"Mülk", tEn:"Property", fields:[
       {k:"mAdres", l:"Açık Adres", lEn:"Full Address", type:"textarea", req:1},
@@ -1231,7 +1255,7 @@ const TEMPLATES = [
       {k:"msIsim", l:"İsim Soyisim / Ticari Ünvan", lEn:"Full Name / Company Title", req:1},
       {k:"msVergi", l:"Vergi No / TC No", lEn:"Tax No / National ID"},
       {k:"msAdres", l:"Adres", lEn:"Address", type:"textarea"},
-      {k:"msTel", l:"Telefon Numarası", lEn:"Phone Number", fmt:"phone", ph:"0 (5xx) xxx xx xx"},
+      {k:"msTel", l:"Telefon Numarası", lEn:"Phone Number", fmt:"phone", ph:"0 ( 5xx ) xxx xx xx"},
     ]},
     {t:"Mülk", tEn:"Property", fields:[
       {k:"mAdres", l:"Açık Adres", lEn:"Full Address", type:"textarea", req:1},
@@ -2807,8 +2831,9 @@ function buildForm(){
       out += g.fields.map(fd=>{
         if (!kosulTutar(fd.showIf, i)) return "";
         const key = kfor(fd.k, i);
-        const val = esc(V[key]||"");
         const fmtAttr = fd.fmt || "cap";
+        if (fmtAttr==="phone" && V[key]) V[key] = fmtPhone(V[key]);   // eski taslaktaki numara da yeni biçime girer
+        const val = esc(fmtAttr==="money" ? paraGoster(key, V[key]) : V[key]||"");
         const inputMode = (fmtAttr==="date"||fmtAttr==="phone"||fmtAttr==="money") ? ` inputmode="numeric"` : "";
         const common = `id="in_${key}" data-k="${key}" data-fmt="${fmtAttr}"${inputMode}${fd.rebuild?' data-rebuild="1"':''} placeholder="${fd.ph||""}"`;
         const input = fd.handwrite
@@ -2849,9 +2874,14 @@ function buildForm(){
     return out;
   }).join("");
   $("formFields").querySelectorAll("input,textarea,select").forEach(el=>{
-    el.addEventListener("input", ()=>{
+    if (el.dataset.fmt === "raw" && /Tel(_\d+)?$/.test(el.dataset.k||"")) el.addEventListener("change", ()=>{
+      const y = telMetin(el.value); if (y !== el.value) { el.value = y; el.dispatchEvent(new Event("input")); }
+    });
+    el.addEventListener("input", ev=>{
       const fmt = el.tagName === "SELECT" ? "raw" : (el.dataset.fmt || "cap");   // seçim değerleri olduğu gibi kalır
-      const before = el.value;
+      if (fmt === "phone") bicimYaz(el, fmtPhone, ev);
+      else if (fmt === "money") bicimYaz(el, v => paraGoster(el.dataset.k, fmtMoney(v)), ev);
+      const before = fmt === "money" ? fmtMoney(el.value) : el.value;
       const pos = el.selectionStart;
       const after = applyFmt(fmt, before);
       if (after !== before){
@@ -2861,9 +2891,10 @@ function buildForm(){
           try { el.setSelectionRange(pos, pos); } catch(e){ console.warn('Sessiz hata:', e); }
         }
       }
-      V[el.dataset.k] = el.value;
+      V[el.dataset.k] = fmt === "money" ? before : el.value;
+      if (el.dataset.k === "depozitoBirim") paraKutuYaz("depozito");
       if (currentTpl.id === "kira" && kiraOto(V, el.dataset.k)) {
-        ["yillik","aylikYazi","bitis"].forEach(k=>{ const e = document.getElementById("in_"+k); if (e && e !== el) e.value = V[k] || ""; });
+        ["yillik","aylikYazi","bitis"].forEach(k=>{ const e = document.getElementById("in_"+k); if (e && e !== el) e.value = k === "yillik" ? paraGoster(k, V[k]) : V[k] || ""; });
       }
       localStorage.setItem(draftKey(currentTpl.id), JSON.stringify(V));
       if (el.dataset.k === "odemeDonem") odemeGunGizle();
@@ -4385,7 +4416,7 @@ async function techsignAc(){
   const alanlar = k => `
       <label class="tsAlan">Ad soyad<input class="tAd" autocomplete="off" value="${tsEsc(k.ad)}" placeholder="Ad Soyad"></label>
       <label class="tsAlan">E-posta<input class="tEposta" type="email" inputmode="email" autocomplete="off" value="${tsEsc(k.eposta||"")}" placeholder="İmza linki buraya gelir"></label>
-      <label class="tsAlan">Cep telefonu<input class="tTel" type="tel" inputmode="tel" autocomplete="off" value="${tsEsc(k.tel||"")}" placeholder="Yazılırsa SMS ile şifre de gider"></label>`;
+      <label class="tsAlan">Cep telefonu<input class="tTel" type="tel" inputmode="tel" autocomplete="off" value="${tsEsc(fmtPhone(k.tel||""))}" oninput="bicimYaz(this, fmtPhone, event)" placeholder="Yazılırsa SMS ile şifre de gider"></label>`;
   const kart = k => {
     const rol = String(k.baslik || "").trim();
     if (k.logo) return `<div class="tsKart">
