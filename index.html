@@ -564,7 +564,7 @@ table.ftbl td.tall{height:9mm}
   <div class="logincard">
     <img id="loginlogo" alt="RE/MAX Doğuş">
     <h1>Matbu Evraklar</h1>
-    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v143</span></p>
+    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v144</span></p>
     <input class="pin" id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
     <div class="err" id="pinErr"></div>
     <button class="btn btn-p" style="width:100%;margin-top:6px" onclick="doLogin()">Giriş</button>
@@ -575,7 +575,7 @@ table.ftbl td.tall{height:9mm}
 <div id="app" style="display:none">
   <div class="appbar">
     <img id="barlogo" alt="">
-    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v143</div></div>
+    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v144</div></div>
     <div class="right">
       <span class="chip" id="whoami"></span>
       <button class="btn btn-w langbtn" id="langBtn" onclick="toggleLang()" title="Dil / Language"></button>
@@ -3528,9 +3528,9 @@ async function buildPageImages(opts){
       return { top: r.top - cloneRect.top, bottom: r.bottom - cloneRect.top, head: el.classList.contains("dsec") || el.classList.contains("shead") };
     });
     // Techsign: imza kutularının klondaki yerleri (yalnız istenirse; PDF/Yazdır davranışı değişmez)
-    const sigOlc = (opts && opts.imzaAlanlari) ? Array.from(clone.querySelectorAll("table.sigs td.sig")).map((td, i) => {
-      const sp = td.querySelector(".space") || td, r = sp.getBoundingClientRect();
-      return { sira: i, logo: !!sp.querySelector("img"), top: r.top - cloneRect.top, left: r.left - cloneRect.left, w: r.width, h: r.height };
+    const sigOlc = (opts && opts.imzaAlanlari) ? Array.from(clone.querySelectorAll(TS_KUTU)).map((td, i) => {
+      const sp = td.querySelector(".space, .dsigarea") || td, r = sp.getBoundingClientRect();
+      return { sira: i, logo: tsKutuLogo(td), top: r.top - cloneRect.top, left: r.left - cloneRect.left, w: r.width, h: r.height };
     }) : null;
     const sayfaBilgi = [];
 
@@ -4213,7 +4213,10 @@ window.addEventListener('message', function(e){ if (e.origin === 'https://dogusp
    Yetki sözleşmeleri Techsign DOC'a API ile gider: belge PDF olur, imza kutularının yeri belgeden ölçülür,
    her taraf kendi imza alanına bağlanır. Linki Techsign e-postayla (telefon yazılırsa SMS şifresiyle) gönderir.
    RE/MAX DOĞUŞ kutusu broker imzasıdır, sunucu ekler. İmzalanınca mevcut sistem puanı ve arşivi kendisi yazar. */
-const TS_SABLONLAR = ["satilik-yetki", "kiralik-yetki"];
+const TS_SABLONLAR = ["satilik-yetki", "kiralik-yetki", "satilik-teklif", "kiralik-teklif", "satis-cayma", "kiralama-cayma", "danismanlik", "ek-protokol"];
+// Formda zaten yazılı olan iletişim bilgisi ilk tarafa dolu gelir: şablon → [e-posta alanı, telefon alanı]
+const TS_ILETISIM = { "satilik-yetki": ["", "msTel"], "kiralik-yetki": ["", "msTel"], "satilik-teklif": ["tEmail", ""], "kiralik-teklif": ["tEmail", ""] };
+const tsYetkiMi = () => /-yetki$/.test(currentTpl ? currentTpl.id : "");
 /* Cep'ten açıldıysa sunucuda doğrulanmış Cep PIN'i, değilse sayfa girişindeki PIN */
 function tsPin(){ return window.__cepPin || me.pin; }
 // Eksik alanla imzaya belge gitmez (yazdırmadan farklı: burada "yine de devam" yok)
@@ -4224,10 +4227,14 @@ function techsignBaslat(){
 }
 function tsHata(k){ return k === "yetki" ? "PIN doğrulanamadı. Matbu Evraklar'ı Doğuş Cep içinden açıp yeniden deneyin." : k; }
 function tsEsc(x){ return String(x||"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+// İmza kutuları iki biçimde: sözleşmelerde table.sigs, danışmanlık sözleşmesi ve ek protokolde .dsigbox
+const TS_KUTU = "table.sigs td.sig, .dsig .dsigbox";
+function tsKutuLogo(k){ return !!k.querySelector(".space img") || (k.matches(".dsigbox") && /RE\/MAX/i.test((k.querySelector(".dsigt")||{}).textContent || "")); }
 function tsKutular(){
-  return Array.from(document.querySelectorAll("#preview table.sigs td.sig")).map((td, i) => {
-    const b = td.querySelector(".sn b");
-    return { sira: i, baslik: (td.querySelector(".sh")||{}).textContent || "", ad: b ? b.textContent.trim() : "", logo: !!td.querySelector(".space img") };
+  return Array.from($("preview").querySelectorAll(TS_KUTU)).map((k, i) => {
+    const logo = tsKutuLogo(k), ds = k.matches(".dsigbox"), b = k.querySelector(".sn b"), alt = k.querySelector(".dsigsub");
+    const ad = ds ? (alt && alt.firstChild ? alt.firstChild.textContent : "") : (b ? b.textContent : "");
+    return { sira: i, baslik: ((k.querySelector(".sh, .dsigt")||{}).textContent || "").trim(), ad: logo ? "" : ad.replace(/\u00a0/g, " ").trim(), logo };
   });
 }
 let tsRehberOnbellek = null;
@@ -4347,9 +4354,12 @@ async function techsignAc(){
   const kutular = tsKutular().map(k => {
     // Danışman kutusu: belgedeki danışman adı (yoksa giriş yapan) rehberden dolu gelir
     if (!k.logo && /DANIŞMAN|CONSULTANT/i.test(k.baslik)){
-      const r = rehberBul(k.ad) || rehberBul(me && me.name);
+      // Danışmanlık sözleşmesinde imzacı yeni danışman olabilir: rehberde yoksa giriş yapanın bilgisi yazılmaz
+      const r = rehberBul(k.ad) || (tsYetkiMi() ? rehberBul(me && me.name) : null);
       if (r) Object.assign(k, { ad: r.ad, eposta: r.eposta, tel: r.tel, dolu: true });
     }
+    const il = TS_ILETISIM[currentTpl.id];
+    if (k.sira === 0 && !k.dolu && il) Object.assign(k, { eposta: String(V[il[0]] || "").trim(), tel: String(V[il[1]] || "").trim() });
     return k;
   });
   const alanlar = k => `
@@ -4394,7 +4404,7 @@ function techsignSonuc(j){
     ${tsUst("Techsign'a gönderildi", "İmza linki herkesin e-postasına gitti")}
     <div class="tsGovde">
       <div class="tsKart">${j.taraflar.map(satir).join("")}</div>
-      <div class="tsKart"><p class="tsMsg b" style="margin:0">Herkes imzalayınca yetki Danışman Takip'e kendiliğinden yazılır, PDF arşive gider.</p></div>
+      <div class="tsKart"><p class="tsMsg b" style="margin:0">${tsYetkiMi() ? "Herkes imzalayınca yetki Danışman Takip'e kendiliğinden yazılır, PDF arşive gider." : "İmza durumunu \"Gönderdiklerim\" listesinden görebilirsiniz. İmzalı belge Techsign'da saklanır."}</p></div>
       <button type="button" class="tsAna" onclick="tsKapat()">Tamam</button>
     </div></div>`;
 }
