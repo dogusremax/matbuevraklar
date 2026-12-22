@@ -564,7 +564,7 @@ table.ftbl td.tall{height:9mm}
   <div class="logincard">
     <img id="loginlogo" alt="RE/MAX Doğuş">
     <h1>Matbu Evraklar</h1>
-    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v145</span></p>
+    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v146</span></p>
     <input class="pin" id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
     <div class="err" id="pinErr"></div>
     <button class="btn btn-p" style="width:100%;margin-top:6px" onclick="doLogin()">Giriş</button>
@@ -575,7 +575,7 @@ table.ftbl td.tall{height:9mm}
 <div id="app" style="display:none">
   <div class="appbar">
     <img id="barlogo" alt="">
-    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v145</div></div>
+    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v146</div></div>
     <div class="right">
       <span class="chip" id="whoami"></span>
       <button class="btn btn-w langbtn" id="langBtn" onclick="toggleLang()" title="Dil / Language"></button>
@@ -4269,10 +4269,10 @@ async function techsignGonder(){
   }
   // Onay ekranın içinde (tarayıcı onay penceresi yok): ilk basış özeti gösterir, ikinci basış gönderir
   if (!b.dataset.onay){
-    const br = document.getElementById("tBroker");
+    const br = document.getElementById("tBroker"), brk = tsBrokerKayit();
     msg.className = "tsMsg b";
     msg.innerHTML = "<b>İmza linki şu kişilere gidecek:</b><br>" + taraflar.map(t => tsEsc(t.ad) + " · " + tsEsc(t.eposta) + (t.tel ? " · SMS" : "")).join("<br>") +
-      (br ? "<br>" + tsEsc(br.selectedOptions[0].text) + " · Broker" : "") + "<br>Doğruysa tekrar basın.";
+      (br ? "<br>" + tsEsc(br.selectedOptions[0].text) + (brk ? " · " + tsEsc(brk.eposta) + (brk.tel ? " · SMS" : "") : "") + " · Broker" : "") + "<br>Doğruysa tekrar basın.";
     b.dataset.onay = "1"; b.textContent = "Evet, gönder";
     return;
   }
@@ -4350,10 +4350,26 @@ function tsBas(ad){ return String(ad||"").trim().split(/\s+/).slice(0,2).map(x =
 function tsUst(baslik, alt){
   return `<div class="tsUst"><div><h2>${baslik}</h2><p>${alt}</p></div><img src="https://dogusportal.com/assets/dogus-logo-cep.webp" alt="Doğuş"></div>`;
 }
+/* Seçilen brokerin adı, maili ve telefonu rehberden dolu görünür (Umut, 22.12); gönderimde sunucu aynı rehberi kullanır */
+let tsRehberSon = [];
+function tsBrokerKayit(){
+  const s = document.getElementById("tBroker");
+  return s ? tsRehberSon.find(r => tsAdK(r.ad) === tsAdK(s.selectedOptions[0].text)) : null;
+}
+function tsBrokerGoster(){
+  const k = document.getElementById("tBrokerBilgi"), r = tsBrokerKayit();
+  if (!k) return;
+  k.innerHTML = r ? `<span class="tsAv" aria-hidden="true">${tsEsc(tsBas(r.ad))}</span><div><b>${tsEsc(r.ad)}</b><small>${tsEsc(r.eposta)}${r.tel ? " · " + tsEsc(r.tel) : ""}</small></div>`
+    : `<p class="tsMsg b" style="margin:0">İmza linki seçilen brokere kendiliğinden gider.</p>`;
+  // Broker değişince eski özetin onayı geçersiz
+  const b = document.getElementById("tGonder"), m = document.getElementById("tMsg");
+  if (b && b.dataset.onay && !b.disabled){ delete b.dataset.onay; b.textContent = "Techsign'a gönder"; m.textContent = ""; }
+}
 async function techsignAc(){
   const m = tsModal();
   m.innerHTML = `<div class="tsKap">${tsUst("İmzaya gönder", "Hazırlanıyor…")}</div>`;
   const rh = await tsRehberAl();
+  tsRehberSon = rh.rehber || [];
   const rehberBul = ad => (rh.rehber || []).find(r => tsAdK(r.ad) === tsAdK(ad));
   const kutular = tsKutular().map(k => {
     // Danışman kutusu: belgedeki danışman adı (yoksa giriş yapan) rehberden dolu gelir
@@ -4374,8 +4390,8 @@ async function techsignAc(){
     const rol = String(k.baslik || "").trim();
     if (k.logo) return `<div class="tsKart">
         <div class="tsEt"><span>${tsEsc(rol)}</span><span class="tsPill">Broker</span></div>
-        <label class="tsAlan">İmzalayacak broker<select id="tBroker"><option value="umut" selected>Umut Tokkuş</option><option value="makbule">Makbule Tokkuş</option></select></label>
-        <p class="tsMsg b" style="margin:0">İmza linki seçilen brokere kendiliğinden gider.</p></div>`;
+        <label class="tsAlan">İmzalayacak broker<select id="tBroker" onchange="tsBrokerGoster()"><option value="umut" selected>Umut Tokkuş</option><option value="makbule">Makbule Tokkuş</option></select></label>
+        <div class="tsOzet" id="tBrokerBilgi" aria-live="polite"></div></div>`;
     if (k.dolu) return `<div class="tsKart tsSatir" data-sira="${k.sira}" data-rol="${tsEsc(rol)}">
         <div class="tsEt"><span>${tsEsc(rol)}</span><span class="tsPill y">Kayıttan geldi</span></div>
         <div class="tsOzet"><span class="tsAv" aria-hidden="true">${tsEsc(tsBas(k.ad))}</span><div><b>${tsEsc(k.ad)}</b><small>${tsEsc(k.eposta)}${k.tel ? " · " + tsEsc(k.tel) : ""}</small></div></div>
@@ -4392,6 +4408,7 @@ async function techsignAc(){
       <div class="tsSira"><button type="button" class="tsIk" onclick="tsKapat()">Vazgeç</button><button type="button" id="tGonder" class="tsAna" onclick="techsignGonder()">Techsign'a gönder</button></div>
       <button type="button" class="tsIk" onclick="techsignGonderdiklerim()">Gönderdiklerim ve durumları</button>
     </div></div>`;
+  tsBrokerGoster();
   // gizli alan kutusu açılınca dikey dizilsin
   m.querySelectorAll(".tsGizli").forEach(g => new MutationObserver(() => { if (!g.classList.contains("tsGizli")) g.style.display = "flex"; }).observe(g, { attributes: true, attributeFilter: ["class"] }));
 }
