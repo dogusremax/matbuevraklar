@@ -564,7 +564,7 @@ table.ftbl td.tall{height:9mm}
   <div class="logincard">
     <img id="loginlogo" alt="RE/MAX Doğuş">
     <h1>Matbu Evraklar</h1>
-    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v144</span></p>
+    <p>RE/MAX Doğuş — Ofis Evrak Sistemi <span style="opacity:.55;font-size:11px">· v145</span></p>
     <input class="pin" id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
     <div class="err" id="pinErr"></div>
     <button class="btn btn-p" style="width:100%;margin-top:6px" onclick="doLogin()">Giriş</button>
@@ -575,7 +575,7 @@ table.ftbl td.tall{height:9mm}
 <div id="app" style="display:none">
   <div class="appbar">
     <img id="barlogo" alt="">
-    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v144</div></div>
+    <div><div class="t">Matbu Evraklar</div><div class="sub">RE/MAX Doğuş · v145</div></div>
     <div class="right">
       <span class="chip" id="whoami"></span>
       <button class="btn btn-w langbtn" id="langBtn" onclick="toggleLang()" title="Dil / Language"></button>
@@ -4329,6 +4329,10 @@ function tsStilYukle(){
 .ts .tsMsg{margin:0;font-size:13px;font-weight:700;min-height:18px;color:#D7192F}.ts .tsMsg.b{color:#53607A}
 .ts .tsSatir2{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #EEF1F6}
 .ts .tsSatir2:first-of-type{border-top:0}
+.ts .tsPdf{display:inline-block;padding:8px 0 4px;color:#1652D9;font-size:13px;font-weight:700}
+.ts .tsYenile{width:46px;height:46px;flex:none;margin-left:auto;border:0;border-radius:50%;background:#fff;color:#1652D9;display:grid;place-items:center;cursor:pointer;align-self:center}
+.ts .tsYenile.don svg{animation:tsDon .8s linear infinite}
+@keyframes tsDon{to{transform:rotate(360deg)}}
 .ts .tsSatir2 b{font-size:14px}.ts .tsSatir2 small{display:block;color:#53607A;font-size:12.5px;font-weight:600}
 .ts .tsWa{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:16px;background:#E7F7EE;color:#16794A;font:800 14px Manrope,sans-serif;text-decoration:none}
 .ts .tsGizli{display:none}`;
@@ -4404,31 +4408,57 @@ function techsignSonuc(j){
     ${tsUst("Techsign'a gönderildi", "İmza linki herkesin e-postasına gitti")}
     <div class="tsGovde">
       <div class="tsKart">${j.taraflar.map(satir).join("")}</div>
-      <div class="tsKart"><p class="tsMsg b" style="margin:0">${tsYetkiMi() ? "Herkes imzalayınca yetki Danışman Takip'e kendiliğinden yazılır, PDF arşive gider." : "İmza durumunu \"Gönderdiklerim\" listesinden görebilirsiniz. İmzalı belge Techsign'da saklanır."}</p></div>
+      <div class="tsKart"><p class="tsMsg b" style="margin:0">${tsYetkiMi() ? "Herkes imzalayınca yetki Danışman Takip'e kendiliğinden yazılır, PDF arşive gider." : "Bütün imzalar tamamlanınca imzalı PDF kendiliğinden Drive klasörünüze konur. Durumu \"Gönderdiklerim\" listesinden görebilirsiniz."}</p></div>
       <button type="button" class="tsAna" onclick="tsKapat()">Tamam</button>
     </div></div>`;
 }
+/* Gönderdiklerim: açık kaldıkça dakikada bir kendiliğinden, yuvarlak düğmeyle hemen yenilenir */
+let tsListeSaat = 0;
+async function tsListeAl(yenile){
+  const p = new URLSearchParams(); p.append("action", "tsDurum"); p.append("pin", tsPin()); if (yenile) p.append("yenile", "1");
+  const j = await (await fetch(DRIVE_ENDPOINT, { method: "POST", body: p, redirect: "follow" })).json();
+  if (!j.ok) throw new Error(tsHata(j.error) || "Liste alınamadı");
+  return j;
+}
+function tsListeSatir(x){
+  const sinif = x.durum === "İmzalandı" ? "y" : (x.durum === "İmza bekliyor") ? "t" : "k";
+  const yazi = x.durum === "İmza bekliyor" && x.imzaci ? `${Math.min(x.imza, x.imzaci)}/${x.imzaci} imzaladı` : x.durum;
+  return `<div class="tsSatir2"><div><b>${tsEsc(x.belge)}</b>
+    <small>${tsEsc(x.tarih)} · ${tsEsc(x.taraflar.join(", "))}${me.admin ? " · " + tsEsc(x.danisman) : ""}</small>
+    ${/^https:\/\/drive\.google\.com\//.test(x.drive || "") ? `<a class="tsPdf" href="${tsEsc(x.drive)}" target="_blank" rel="noopener">İmzalı PDF'i aç</a>` : ""}</div>
+    <span class="tsPill ${sinif}">${tsEsc(yazi)}</span></div>`;
+}
 async function techsignGonderdiklerim(){
   const m = tsModal();
-  m.innerHTML = `<div class="tsKap">${tsUst("Gönderdiklerim", "Yükleniyor…")}</div>`;
+  m.innerHTML = `<div class="tsKap">${tsUst("Gönderdiklerim", `<span id="tsZaman" aria-live="polite">Yükleniyor…</span>`)}
+    <div class="tsGovde"><div class="tsKart" id="tsListe"><p class="tsMsg b" style="margin:0">Yükleniyor…</p></div>
+    <button type="button" class="tsAna" onclick="tsKapat()">Kapat</button></div></div>`;
+  const d = document.createElement("button");
+  d.type = "button"; d.id = "tsYenile"; d.className = "tsYenile"; d.setAttribute("aria-label", "Yenile"); d.title = "Yenile";
+  d.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`;
+  d.onclick = () => tsListeYenile(true);
+  m.querySelector(".tsUst").insertBefore(d, m.querySelector(".tsUst img"));
+  await tsListeYenile(true);
+  clearInterval(tsListeSaat);
+  tsListeSaat = setInterval(() => {
+    if (!document.getElementById("tsListe") || m.style.display === "none"){ clearInterval(tsListeSaat); return; }
+    if (!document.hidden) tsListeYenile(false);
+  }, 60000);
+}
+async function tsListeYenile(elle){
+  const d = document.getElementById("tsYenile"), kutu = document.getElementById("tsListe"), zaman = document.getElementById("tsZaman");
+  if (!d || d.disabled) return;
+  d.disabled = true; d.classList.add("don");
   try{
-    const p = new URLSearchParams(); p.append("action", "tsDurum"); p.append("pin", tsPin());
-    const j = await (await fetch(DRIVE_ENDPOINT, { method: "POST", body: p, redirect: "follow" })).json();
-    if (!j.ok) throw new Error(tsHata(j.error) || "Liste alınamadı");
-    const sinif = d => d === "İmzalandı" ? "y" : (d === "Reddedildi" || d === "Süresi doldu") ? "k" : "t";
-    m.innerHTML = `<div class="tsKap">
-      ${tsUst("Gönderdiklerim", "Techsign imza durumları")}
-      <div class="tsGovde">
-        ${j.uyari ? `<div class="tsKart"><p class="tsMsg" style="margin:0;color:#8A4B00">${tsEsc(j.uyari)}</p></div>` : ""}
-        <div class="tsKart">${j.liste.length ? j.liste.map(x => `<div class="tsSatir2"><div><b>${tsEsc(x.belge)}</b>
-          <small>${tsEsc(x.tarih)} · ${tsEsc(x.taraflar.join(", "))}${me.admin ? " · " + tsEsc(x.danisman) : ""}</small></div>
-          <span class="tsPill ${sinif(x.durum)}">${tsEsc(x.durum)}</span></div>`).join("") : `<p class="tsMsg b" style="margin:0">Henüz gönderim yok.</p>`}</div>
-        <button type="button" class="tsAna" onclick="tsKapat()">Kapat</button>
-      </div></div>`;
+    const j = await tsListeAl(elle);
+    kutu.innerHTML = (j.uyari ? `<p class="tsMsg" style="margin:0 0 8px;color:#8A4B00">${tsEsc(j.uyari)}</p>` : "") +
+      (j.liste.length ? j.liste.map(tsListeSatir).join("") : `<p class="tsMsg b" style="margin:0">Henüz gönderim yok.</p>`);
+    zaman.textContent = "Son yenileme " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }catch(e){
-    m.innerHTML = `<div class="tsKap">${tsUst("Gönderdiklerim", "")}<div class="tsGovde"><div class="tsKart"><p class="tsMsg">Olmadı: ${tsEsc(e.message)}</p></div>
-      <button type="button" class="tsAna" onclick="tsKapat()">Kapat</button></div></div>`;
-  }
+    // Kendiliğinden yenileme düşerse ekrandaki liste kalır
+    if (elle) kutu.innerHTML = `<p class="tsMsg" style="margin:0">Olmadı: ${tsEsc(e.message)}</p>`;
+    zaman.textContent = "Yenilenemedi, yeniden denenebilir";
+  }finally{ d.disabled = false; d.classList.remove("don"); }
 }
 </script>
 </body>
