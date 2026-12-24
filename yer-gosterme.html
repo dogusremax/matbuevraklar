@@ -849,10 +849,12 @@ function bekleyenYaz(l){
 function bekleyenEkle(k){const l=bekleyenler().filter(x=>x.kid!==k.kid);l.push(k);bekleyenYaz(l);}
 function bekleyenSil(kid){bekleyenYaz(bekleyenler().filter(x=>x.kid!==kid));bekleyenGoster();}
 async function bekleyenYolla(govde){
+  // 24.12.2026: kayıt giriş yapanın PIN'iyle gider; PIN bekleyen kutusuna yazılmaz, gönderirken eklenir
+  const gonder=new URLSearchParams(govde);gonder.set("pin",(me&&me.pin)||(kimlikOku()||{}).pin||"");
   // 19.12.2026: takılan istek kutuyu kilitlemesin (2 dk sonra vazgeç, sonra yeniden dene)
   const ac=new AbortController(),zt=setTimeout(()=>ac.abort(),120000);
   let tx;
-  try{const r=await fetch(ENDPOINT,{method:"POST",body:new URLSearchParams(govde),redirect:"follow",signal:ac.signal});tx=await r.text();}
+  try{const r=await fetch(ENDPOINT,{method:"POST",body:gonder,redirect:"follow",signal:ac.signal});tx=await r.text();}
   finally{clearTimeout(zt);}
   try{return JSON.parse(tx);}catch(_){throw new Error("Sunucu cevabı okunamadı");}
 }
