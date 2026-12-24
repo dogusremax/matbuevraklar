@@ -13,9 +13,11 @@ function oku(){try{return JSON.parse(localStorage.getItem(BK_ANAHTAR)||"[]");}ca
 function yaz(l){try{localStorage.setItem(BK_ANAHTAR,JSON.stringify(l));}catch(_){}}
 function bildir(o){try{const r=document.referrer?new URL(document.referrer).origin:"";
   if(window.parent!==window&&ANNE.includes(r))window.parent.postMessage({ygBekleyen:o},r);}catch(_){}}
+function pinOku(){try{const k=JSON.parse(localStorage.getItem("evrak_kimlik")||"null");return (k&&k.pin)||"";}catch(_){return "";}}
 async function yolla(govde){
+  const gonder=new URLSearchParams(govde);gonder.set("pin",pinOku());   // 24.12.2026: kayıt giriş yapanın PIN'iyle gider
   const ac=new AbortController(),zt=setTimeout(()=>ac.abort(),120000);
-  try{const r=await fetch(ENDPOINT,{method:"POST",body:new URLSearchParams(govde),redirect:"follow",signal:ac.signal});
+  try{const r=await fetch(ENDPOINT,{method:"POST",body:gonder,redirect:"follow",signal:ac.signal});
     const tx=await r.text();try{return JSON.parse(tx);}catch(_){return {ok:false,gecici:1};}}
   finally{clearTimeout(zt);}
 }

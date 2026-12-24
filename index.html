@@ -3864,6 +3864,7 @@ async function saveDrive(btn){
 
     const p = new URLSearchParams();
     p.append("action", "saveEvrak");
+    p.append("pin", (me && me.pin) || "");
     p.append("danisman", danisman);
     p.append("evrak", currentTpl.title);
     p.append("kayitAdi", kayitAdi);
@@ -4048,6 +4049,7 @@ async function driveUpload(blob, kayitAdi, dosyaAdi, danisman){
     const b64 = await blobToBase64(blob);
     const p = new URLSearchParams();
     p.append("action", "saveEvrak");
+    p.append("pin", (me && me.pin) || "");
     p.append("danisman", danisman);
     p.append("evrak", currentTpl.title);
     p.append("kayitAdi", kayitAdi);
@@ -4203,6 +4205,7 @@ async function uzaktanBas(btn){
     updateBusy("Ofis yazıcısına gönderiliyor…", Math.round(blob.size/1024) + " KB");
     const p = new URLSearchParams();
     p.append("action", "uzaktanBas");
+    p.append("pin", (me && me.pin) || "");
     p.append("danisman", me.admin ? "Umut Tokkuş" : me.name);
     p.append("evrak", currentTpl.title);
     p.append("dosyaAdi", pdfFileName());
