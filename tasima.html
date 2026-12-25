@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Taşıma</title><meta name="robots" content="noindex"></head>
+<body>
+<script>
+/* 25.12.2026 (Umut "tek uygulama"): Kapanış ve Matbu Doğuş Cep'in kendi adresine (dogusportal.com/cep) geçti.
+   Doğuş Cep bu sayfayı bir kez görünmez çerçevede açar; bu adreste kalmış yarım taslaklar, sunucuya gitmemiş kapanış kayıtları ve
+   gider listesi yalnız dogusportal.com'a verilir. Buradan hiçbir şey silinmez. */
+(function(){
+  const ANNE=["https://dogusportal.com","https://www.dogusportal.com"];
+  let r="";try{r=new URL(document.referrer).origin;}catch(_){}
+  if(window.parent===window||!ANNE.includes(r))return;
+  const oku=(k,b)=>{try{return JSON.parse(localStorage.getItem(k))||b;}catch(_){return b;}};
+  const taslak={},v={taslak:taslak,kayit:[],gider:[]};
+  try{
+    Object.keys(localStorage).filter(k=>/^evrak_draft_/.test(k)).forEach(k=>{taslak[k]=localStorage.getItem(k);});
+    const b=oku("kapanis_records_v2_pending",{});
+    v.kayit=oku("kapanis_records_v2",[]).filter(x=>x&&b[String(x.id)]);
+    v.gider=oku("kapanis_expenses",[]);
+  }catch(_){}
+  window.parent.postMessage({cepTasima:v},r);
+})();
+</script>
+</body></html>
