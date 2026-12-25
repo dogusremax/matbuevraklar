@@ -1744,8 +1744,8 @@ const TEMPLATES = [
       const kart = (baslik, on, arka) => (fvRaw(on) || fvRaw(arka)) ? `<div class="idcard idsabit">
         <div class="idlbl">${baslik}</div>
         <div class="idrow">
-          ${fvRaw(on) ? `<div class="idside"><div class="idcap">${L("Ön Yüz","Front")}</div><div class="idimg"><img src="${V[on]}" alt="" ${dondur}></div></div>` : ""}
-          ${fvRaw(arka) ? `<div class="idside"><div class="idcap">${L("Arka Yüz","Back")}</div><div class="idimg"><img src="${V[arka]}" alt="" ${dondur}></div></div>` : ""}
+          ${fvRaw(on) ? `<div class="idside"><div class="idcap">${L("Ön Yüz","Front")}</div><div class="idimg"><img src="${belgeSrc(V[on])}" alt="" ${dondur}></div></div>` : ""}
+          ${fvRaw(arka) ? `<div class="idside"><div class="idcap">${L("Arka Yüz","Back")}</div><div class="idimg"><img src="${belgeSrc(V[arka])}" alt="" ${dondur}></div></div>` : ""}
         </div>
       </div>` : "";
       const isimli = (etiket, k, n, i) => etiket + (n > 1 ? " " + i : "") + (fvRaw(k) ? " — " + esc(fvRaw(k)) : "");
@@ -1780,7 +1780,7 @@ const TEMPLATES = [
         const ad = (secim === "Diğer" ? fvRaw(kfor("ekAdDiger", i)) : (secim && secim !== "Seçiniz" ? L(secim, EK_BELGE_EN[secim] || secim) : ""))
                    || L("EK BELGE","ANNEX") + " " + i;
         ekKartlar.push(`<div class="idcard"><div class="idlbl">${esc(String(ad).toLocaleUpperCase("tr"))}</div>
-             <div class="a5kutu"><img src="${V[fk]}" alt="" onload="if(this.naturalHeight>this.naturalWidth)this.classList.add('dondur')"></div>
+             <div class="a5kutu"><img src="${belgeSrc(V[fk])}" alt="" onload="if(this.naturalHeight>this.naturalWidth)this.classList.add('dondur')"></div>
            </div>`);
       }
       /* Kira Masası belgeleriyle aynı düzen: A5 boyunda, sayfada iki belge alt alta,
@@ -2365,6 +2365,50 @@ const _bl=document.querySelector("#barlogo"); if(_bl) _bl.src=DOGUS_LOGO;
    bordro, Findeks, tapu, DASK … A5 boyunda alt alta, bir A4'te 2 belge; dik belgeler 90° yan çevrilir.
    PDF ise ilk sayfası basılır. */
 function ekResim(id){ return "https://lh3.googleusercontent.com/d/" + encodeURIComponent(id) + "=w1800"; }
+/* Kira Masası belgeleri Drive'da herkese açık değil: taslakta yalnız adresi durur, görüntüsü girişteki PIN'le
+   sunucudan (belgeAc, resim=1) alınıp bellekte tutulur. Görüntü gelene kadar yerinde bilgi resmi durur, gelince değişir. */
+const KB = {}, KB_SIRA = [];            // KB[id] = {src} | {soz} | {hata: zaman}
+let kbCalisan = 0;
+function kbBilgi(id, metin){
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><desc>${id}</desc><rect width="800" height="500" fill="#f3f5f9"/><text x="400" y="260" font-family="sans-serif" font-size="34" fill="#555" text-anchor="middle">${metin}</text></svg>`);
+}
+function kbDegistir(id, src){
+  document.querySelectorAll("img").forEach(im => { if (im.src !== src && im.src.startsWith("data:image/svg+xml") && im.src.includes(encodeURIComponent(`<desc>${id}</desc>`))) { im.classList.remove("dondur"); im.src = src; } });
+}
+async function kbCek(id){
+  for (let d = 0; d < 3; d++) {
+    if (d) await new Promise(r => setTimeout(r, 2500 * d));      // yeni yüklenen PDF'in önizlemesi birkaç saniyede hazır olur
+    try {
+      const r = await fetch(DRIVE_ENDPOINT, { method:"POST", body:new URLSearchParams({ action:"belgeAc", pin:(me && me.pin) || "", id, resim:"1" }), redirect:"follow" });
+      const j = await r.json();
+      if (j && j.ok) return j.resim || "data:" + j.tip + ";base64," + j.b64;
+      if (j && /^(pin|yetki|dosya|kilit)$/.test(j.error)) break;
+    } catch(e){ console.warn("Kira belgesi alınamadı:", e); }
+  }
+  return "";
+}
+function kbYurut(){
+  while (kbCalisan < 4 && KB_SIRA.length) {
+    const id = KB_SIRA.shift(); kbCalisan++;
+    kbCek(id).then(src => {
+      const tamam = KB[id].tamam;
+      KB[id] = src ? { src } : { hata: Date.now() };
+      kbDegistir(id, src || kbBilgi(id, L("Belge yüklenemedi","Document could not be loaded")));
+      kbCalisan--; tamam(); kbYurut();
+    });
+  }
+}
+function belgeSrc(v){
+  const m = /^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]{20,})/.exec(v || "");
+  if (!m) return v;
+  const id = m[1], k = KB[id];
+  if (k && k.src) return k.src;
+  if (k && k.hata && Date.now() - k.hata < 30000) return kbBilgi(id, L("Belge yüklenemedi","Document could not be loaded"));
+  if (!k || k.hata) { const y = KB[id] = {}; y.soz = new Promise(r => { y.tamam = r; }); KB_SIRA.push(id); setTimeout(kbYurut, 0); }
+  return kbBilgi(id, L("Belge yükleniyor…","Loading document…"));
+}
+/* PDF / yazdırma / gönderme öncesi: yolda olan belgeler beklenir */
+function kbBekle(){ return Promise.all(Object.values(KB).map(k => k.soz)); }
 function belgeEkleriHtml(){
   const ekler = V.__ekler || [];
   if (!ekler.length) return "";
@@ -2378,7 +2422,7 @@ function belgeEkleriHtml(){
     if (!idx[anahtar]) { idx[anahtar] = { kisi: e.kisi, baslik: e.belge ? e.belge.replace(/\s*[—-]\s*(ön|arka) yüz\s*$/i, "") : "Kimlik", on: null, arka: null }; ciftler.push(idx[anahtar]); }
     if (!idx[anahtar][c[1]]) idx[anahtar][c[1]] = e.id; else tekler.push(e);
   });
-  const resim = id => `<div class="idimg"><img src="${ekResim(id)}" alt="" onerror="this.parentNode.innerHTML='<div class=ekyok>Belge yüklenemedi — Drive bağlantısını kontrol edin</div>'"></div>`;
+  const resim = id => `<div class="idimg"><img src="${belgeSrc(ekResim(id))}" alt="" onerror="this.parentNode.innerHTML='<div class=ekyok>Belge yüklenemedi — Drive bağlantısını kontrol edin</div>'"></div>`;
   let out = "", ilk = true;
   const baslik = () => { const h = ilk ? `<div class="shead" style="text-align:center;margin-bottom:5mm">${L("BELGE EKLERİ","ATTACHED DOCUMENTS")}</div>` : ""; ilk = false; return h; };
   /* kimlikler: bir A4'e 3 kişi (ön+arka yan yana); diğer belgeler: bir A4'e 2 belge */
@@ -2387,7 +2431,7 @@ function belgeEkleriHtml(){
         ${c.on ? `<div class="idside"><div class="idcap">${L("Ön Yüz","Front")}</div>${resim(c.on)}</div>` : ""}
         ${c.arka ? `<div class="idside"><div class="idcap">${L("Arka Yüz","Back")}</div>${resim(c.arka)}</div>` : ""}
       </div></div>`);
-  const a5 = id => `<div class="a5kutu"><img src="${ekResim(id)}" alt=""
+  const a5 = id => `<div class="a5kutu"><img src="${belgeSrc(ekResim(id))}" alt=""
       onload="if(this.naturalHeight>this.naturalWidth)this.classList.add('dondur')"
       onerror="this.parentNode.innerHTML='<div class=ekyok>Belge yüklenemedi — Drive bağlantısını kontrol edin</div>'"></div>`;
   const belgeler = tekler.map(e => `
@@ -2531,7 +2575,7 @@ function enter(k){
   document.querySelectorAll(".uzaktanBasBtn").forEach(b=>{ b.style.display = me.admin ? "" : "none"; });
   initLang();
   renderCatalog();
-  kiraAktarUygula();
+  setTimeout(kiraAktarUygula, 0);   // kayıtlı oturumda giriş sayfa kodu bitmeden çalışır; aktarım sonrasını bekler
 }
 function logout(){
   kimlikSil();
@@ -2879,7 +2923,7 @@ function buildForm(){
           : fd.type==="photo"
           ? `<div class="photofld" id="pf_${key}">
                ${V[key]
-                 ? `<div class="photoprev"><img src="${V[key]}" alt=""><button type="button" class="photodel" onclick="photoDel('${key}')" title="${L("Kaldır","Remove")}">✕</button></div>`
+                 ? `<div class="photoprev"><img src="${belgeSrc(V[key])}" alt=""><button type="button" class="photodel" onclick="photoDel('${key}')" title="${L("Kaldır","Remove")}">✕</button></div>`
                  : `<div class="photobtns">
                       <button type="button" class="photobtn photoscan" onclick="scanOpen('${key}','${fd.tara||"kimlik"}')">${fd.tara==="belge" ? "📄 "+L("Belge Tara","Scan Document") : "📷 "+L("Kimlik Tara","Scan ID")}</button>
                       <label class="photobtn photogal"><input type="file" accept="image/*" style="display:none" onchange="photoPick('${key}', this)">🖼️ ${L("Galeriden","Gallery")}</label>
@@ -3540,6 +3584,7 @@ function findWhiteRow(ctx, w, fromY, maxUp){
 /* Belgeyi sayfa sayfa görüntüye çevirir (PDF ve Yazdır ortak motoru) */
 async function buildPageImages(opts){
   await ensurePdfLibs();
+  await kbBekle();
   let holder = null;
   try{
     // Belgenin temiz kopyası: sabit 794px (A4 @96dpi), sol-üst köşede,
