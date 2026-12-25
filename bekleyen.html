@@ -13,7 +13,10 @@ function oku(){try{return JSON.parse(localStorage.getItem(BK_ANAHTAR)||"[]");}ca
 function yaz(l){try{localStorage.setItem(BK_ANAHTAR,JSON.stringify(l));}catch(_){}}
 function bildir(o){try{const r=document.referrer?new URL(document.referrer).origin:"";
   if(window.parent!==window&&ANNE.includes(r))window.parent.postMessage({ygBekleyen:o},r);}catch(_){}}
-function pinOku(){try{const k=JSON.parse(localStorage.getItem("evrak_kimlik")||"null");return (k&&k.pin)||"";}catch(_){return "";}}
+/* 25.12.2026: Doğuş Cep açık oturumunu yollar (kayıtlı PIN 1 Ocak'ta değişse de bekleyen form gitsin); gelmezse kayıtlı PIN kullanılır */
+let CEP_OTURUM="",cepGeldi;const cepBekle=new Promise(t=>{cepGeldi=t;setTimeout(t,2500);});
+window.addEventListener("message",e=>{if(ANNE.includes(e.origin)&&e.source===window.parent&&e.data&&/^cep:/.test(e.data.cepOturum||"")){CEP_OTURUM=e.data.cepOturum;cepGeldi();}});
+function pinOku(){if(CEP_OTURUM)return CEP_OTURUM;try{const k=JSON.parse(localStorage.getItem("evrak_kimlik")||"null");return (k&&k.pin)||"";}catch(_){return "";}}
 async function yolla(govde){
   const gonder=new URLSearchParams(govde);gonder.set("pin",pinOku());   // 24.12.2026: kayıt giriş yapanın PIN'iyle gider
   const ac=new AbortController(),zt=setTimeout(()=>ac.abort(),120000);
@@ -24,6 +27,7 @@ async function yolla(govde){
 (async()=>{
   const l=oku();if(!l.length){bildir({giden:0,kalan:0});return;}
   if(!navigator.onLine){bildir({giden:0,kalan:l.length});return;}
+  if(window.parent!==window)await cepBekle;
   let giden=0,red=[];
   for(const k of l){
     if(k.zaman&&Date.now()-k.zaman<180000)continue;   // Yer Gösterme sayfası ilk denemeyi hâlâ yapıyor olabilir
